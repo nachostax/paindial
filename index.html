@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PainDial</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141416">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--mute:#76766f;--line:#e4e2dc;--acc:#e5484d}
+@media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e22;--ink:#f2f2f0;--mute:#9a9a94;--line:#2e2e33;--acc:#ff6369}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;min-height:100vh;overscroll-behavior:none}
+main{max-width:480px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 14px;display:flex;justify-content:space-between;align-items:center}
+.hd{display:flex;align-items:center;gap:10px}
+#dot{width:14px;height:14px;border-radius:50%;background:#e5484d;border:0;padding:0}
+#dot.b{background:#3b82f6}#dot.y{background:#f5b301}#dot.r{background:#e5484d}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+input{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;border:0;border-radius:12px;padding:14px 18px;background:var(--acc);color:#fff;font-weight:600;width:100%}
+button.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button.sm{width:auto;padding:8px 12px;font-size:14px}
+.hide{display:none!important}
+#pad{display:flex;gap:16px;align-items:stretch}
+#pad.left{flex-direction:row-reverse}
+#info{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.big{font-size:64px;font-weight:700;line-height:1}
+.timer{color:var(--mute);margin-top:6px;font-size:14px}
+#sliderWrap{display:flex;gap:8px;align-items:stretch}
+#pad.left #sliderWrap{flex-direction:row-reverse}
+#scale{display:flex;flex-direction:column;justify-content:space-between;color:var(--mute);font-size:12px;text-align:center;padding:0}
+#bar{position:relative;width:120px;height:clamp(280px,54vh,560px);border-radius:28px;background:var(--bg);border:1px solid var(--line);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#fill{position:absolute;left:0;right:0;bottom:0;height:0}
+#thumb{position:absolute;left:8px;right:8px;height:10px;border-radius:5px;background:var(--ink);transform:translateY(5px);pointer-events:none}
+canvas{width:100%;display:block}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.stats div{background:var(--bg);border-radius:10px;padding:10px}
+.stats b{display:block;font-size:20px}.stats span{color:var(--mute);font-size:13px}
+.row{display:flex;gap:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}.item small{color:var(--mute)}
+.note{color:var(--mute);font-size:14px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1><span>PainDial</span><span class="hd"><span id="syncTxt" style="font-size:12px;color:var(--mute)"></span><button id="dot" class="r" title="Sync status, tap to retry"></button><button class="sec sm" id="histBtn">History</button></span></h1>
+
+<section id="home">
+  <div class="card">
+    <label for="act" style="color:var(--mute);font-size:14px">Activity</label>
+    <input id="act" list="acts" placeholder="e.g. Running, Sitting, Typing" autocomplete="off">
+    <datalist id="acts"></datalist>
+  </div>
+  <div class="card">
+    <div id="pad">
+      <div id="info">
+        <div><div class="big" id="val">0.0</div><div class="timer" id="timer">Ready</div></div>
+        <div>
+          <canvas id="live" class="hide" height="90"></canvas>
+          <p class="note" id="hint">Press Start, then rest your thumb on the bar. Slide up as the pain rises, down as it eases. If you lift your thumb it holds the last value.</p>
+          <button class="sec sm" id="hand" style="margin-top:10px">Switch hand side</button>
+        </div>
+      </div>
+      <div id="sliderWrap">
+        <div id="scale"><span>10</span><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span></div>
+        <div id="bar"><div id="fill"></div><div id="thumb"></div></div>
+      </div>
+    </div>
+  </div>
+  <button id="go">Start session</button>
+</section>
+
+<section id="result" class="hide">
+  <div class="card">
+    <div id="rTitle" style="font-weight:700"></div>
+    <small id="rSub" style="color:var(--mute)"></small>
+    <canvas id="chart" height="260" style="margin-top:10px"></canvas>
+    <div class="stats" id="stats"></div>
+    <div class="note" id="pattern"></div>
+  </div>
+  <div class="row"><button class="sec" id="copy">Copy CSV</button><button id="again">New session</button></div>
+</section>
+
+<section id="hist" class="hide">
+  <div class="card" id="histList"></div>
+  <button class="sec" id="back">Back</button>
+</section>
+</main>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbwepUreBYRT2bVyxKLB28wm--FUdu8Cdd6A2BKj9Euivzquf0zuTriEii5v6gnn_lwH/exec';
+const $=id=>document.getElementById(id);
+const KEY='paindial_sessions',TOMB='paindial_deleted',HAND='paindial_left';
+const load=(k=KEY)=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
+const save=(a,k=KEY)=>{try{localStorage.setItem(k,JSON.stringify(a))}catch(e){}};
+
+/* ---------- slider ---------- */
+let value=0,rec=false,drag=false;
+const colorFor=v=>`hsl(${120-v*12} 75% 50%)`;
+function render(){
+  $('fill').style.height=value*10+'%';$('fill').style.background=colorFor(value);
+  $('thumb').style.bottom=`calc(${value*10}% - 5px)`;$('thumb').style.transform='none';
+  $('val').textContent=value.toFixed(1);
+}
+function setFromEvent(e){
+  const r=$('bar').getBoundingClientRect();
+  const f=1-(e.clientY-r.top)/r.height;
+  value=Math.round(Math.min(1,Math.max(0,f))*100)/10;render();
+}
+$('bar').addEventListener('pointerdown',e=>{drag=true;$('bar').setPointerCapture(e.pointerId);setFromEvent(e)});
+$('bar').addEventListener('pointermove',e=>{if(drag)setFromEvent(e)});
+['pointerup','pointercancel'].forEach(t=>$('bar').addEventListener(t,()=>drag=false));
+function applyHand(){$('pad').classList.toggle('left',localStorage.getItem(HAND)==='1')}
+$('hand').onclick=()=>{try{localStorage.setItem(HAND,localStorage.getItem(HAND)==='1'?'0':'1')}catch(e){}applyHand()};
+
+/* ---------- recording ---------- */
+let data=[],timer=null,startT=0,wake=null;
+const fmt=s=>{s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+async function start(){
+  data=[];startT=Date.now();rec=true;
+  $('go').textContent='Stop & see chart';$('act').disabled=true;$('hand').classList.add('hide');
+  $('live').classList.remove('hide');$('hint').classList.add('hide');
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  timer=setInterval(()=>{data.push(value);
+    $('timer').textContent='Recording '+fmt(data.length/2)+' · '+data.length+' points';
+    draw($('live'),data.slice(-120),{mini:true})},500);
+}
+function stop(){
+  clearInterval(timer);rec=false;
+  try{wake&&wake.release()}catch(e){}
+  $('go').textContent='Start session';$('act').disabled=false;$('hand').classList.remove('hide');
+  $('live').classList.add('hide');$('hint').classList.remove('hide');$('timer').textContent='Ready';
+  if(data.length<4){alert('Too short to save. Record at least a few seconds.');return}
+  const s={id:String(startT),activity:$('act').value.trim()||'Untitled',data,synced:false};
+  const all=load();all.unshift(s);save(all);
+  updActs();show(s);sync();
+}
+$('go').onclick=()=>rec?stop():start();
+
+/* ---------- chart ---------- */
+const smooth=(d,w)=>d.map((_,i)=>{let a=Math.max(0,i-w),b=Math.min(d.length,i+w+1),s=0;for(let k=a;k<b;k++)s+=d[k];return s/(b-a)});
+function draw(cv,d,o={}){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=parseInt(cv.getAttribute('height'));
+  cv.width=W*dpr;cv.height=H*dpr;
+  const x=cv.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);
+  const cs=getComputedStyle(document.documentElement);
+  const mute=cs.getPropertyValue('--mute'),line=cs.getPropertyValue('--line');
+  const L=o.mini?4:28,Rr=4,T=6,B=o.mini?4:22,w=W-L-Rr,h=H-T-B;
+  const X=i=>L+(d.length<2?0:i/(d.length-1)*w),Y=v=>T+h-(v/10)*h;
+  x.font='11px system-ui';x.lineWidth=1;
+  [0,2.5,5,7.5,10].forEach(g=>{x.strokeStyle=line;x.beginPath();x.moveTo(L,Y(g));x.lineTo(W-Rr,Y(g));x.stroke();
+    if(!o.mini&&g%5==0){x.fillStyle=mute;x.fillText(g,4,Y(g)+4)}});
+  if(!d.length)return;
+  if(!o.mini){const secs=(d.length-1)/2,step=[5,10,15,30,60,120,300,600].find(s=>secs/s<=6)||600;
+    x.fillStyle=mute;for(let s=0;s<=secs;s+=step){const px=L+s/secs*w;x.textAlign='center';x.fillText(fmt(s),Math.min(Math.max(px,L+8),W-14),H-6)}x.textAlign='left'}
+  const g=x.createLinearGradient(0,Y(10),0,Y(0));
+  g.addColorStop(0,'hsl(0 80% 55%)');g.addColorStop(.5,'hsl(45 90% 50%)');g.addColorStop(1,'hsl(130 65% 45%)');
+  x.lineJoin='round';
+  if(!o.mini){x.strokeStyle=g;x.globalAlpha=.3;x.lineWidth=1;x.beginPath();d.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.stroke();x.globalAlpha=1}
+  const sm=o.mini?d:smooth(d,3);
+  x.strokeStyle=g;x.lineWidth=o.mini?2:2.5;x.beginPath();sm.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.stroke();
+}
+const mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
+const median=a=>{const t=[...a].sort((x,y)=>x-y),m=t.length>>1;return t.length%2?t[m]:(t[m-1]+t[m])/2};
+function findPeaks(d){
+  const n=d.length,rng=Math.max(...d)-Math.min(...d),thr=Math.max(0.5,0.05*rng),W=8,pk=[];
+  for(let i=1;i<n-1;i++){
+    if(!(d[i]>d[i-1]&&d[i]>=d[i+1]))continue;
+    let l=Infinity,r=Infinity;
+    for(let k=Math.max(0,i-W);k<i;k++)l=Math.min(l,d[k]);
+    for(let k=i+1;k<=Math.min(n-1,i+W);k++)r=Math.min(r,d[k]);
+    if(d[i]-Math.max(l,r)>=thr)pk.push(i);
+  }
+  const out=[];
+  pk.forEach(i=>{const l=out[out.length-1];if(l!==undefined&&i-l<3){if(d[i]>d[l])out[out.length-1]=i}else out.push(i)});
+  return out;
+}
+function acPeriod(x,minLag,maxLag,thr){
+  const n=x.length,m=mean(x),z=x.map(v=>v-m),vr=z.reduce((a,b)=>a+b*b,0);
+  if(vr<1e-6||maxLag<=minLag)return null;
+  const r=[];
+  for(let l=0;l<=maxLag;l++){let s=0;for(let i=0;i+l<n;i++)s+=z[i]*z[i+l];r.push(Math.min(1,s/vr*n/(n-l)))}
+  const c=[];
+  for(let l=Math.max(minLag,1);l<maxLag;l++)if(r[l]>r[l-1]&&r[l]>=r[l+1]&&r[l]>thr)c.push(l);
+  if(!c.length)return null;
+  const best=Math.max(...c.map(l=>r[l]));
+  const l=c.find(l=>r[l]>=0.7*best);
+  return{sec:l/2,r:r[l]};
+}
+function analyse(d){
+  const n=d.length,out=[];
+  if(n<40)return['Record at least 20 seconds to look for repeating patterns.'];
+  const pk=findPeaks(d);let I=null;
+  if(pk.length>=4){
+    const iv=pk.slice(1).map((v,i)=>(v-pk[i])/2),med=median(iv);
+    const reg=iv.filter(v=>Math.abs(v-med)<=0.25*med).length/iv.length;
+    if(reg>=0.6){I=med;out.push(`Pain comes in pulses roughly every ${med.toFixed(1)} s (${pk.length} pulses, ${Math.round(reg*100)}% of gaps on that beat).`)}
+    else out.push(`${pk.length} pain pulses with irregular gaps: typically ${med.toFixed(1)} s, ranging from ${Math.min(...iv).toFixed(1)} to ${Math.max(...iv).toFixed(1)} s.`);
+    if(pk.length>=8){
+      const am=pk.map(i=>d[i]);let best=null;
+      for(let m=2;m<=6&&am.length-m>=5;m++){
+        const x=am.slice(0,-m),y=am.slice(m),mx=mean(x),my=mean(y);
+        let sxy=0,sxx=0,syy=0;x.forEach((v,i)=>{sxy+=(v-mx)*(y[i]-my);sxx+=(v-mx)**2;syy+=(y[i]-my)**2});
+        const r=sxx&&syy?sxy/Math.sqrt(sxx*syy):0;
+        if(r>0.6&&(!best||r>=best.r*1.15))best={m,r};
+      }
+      if(best)out.push(`Pulse strength repeats every ${best.m} pulses${I?` (about ${(best.m*I).toFixed(0)} s)`:''}: the same pattern of bigger and smaller pulses keeps coming back.`);
+    }
+  }
+  const sm=smooth(d,5);
+  const slow=acPeriod(sm,I?Math.round(I*6):20,Math.floor(n/2.5),0.45);
+  if(slow&&(!I||slow.sec>=2.5*I))out.push(`Slower rhythm: pain swells and fades roughly every ${slow.sec.toFixed(0)} s (strength ${Math.round(slow.r*100)}%).`);
+  else if(!I){const w=acPeriod(smooth(d,2),8,Math.min(240,n>>1),0.3);if(w)out.push(`Smooth wave roughly every ${w.sec.toFixed(1)} s (strength ${Math.round(w.r*100)}%).`)}
+  if(n>=60){
+    const t=Math.floor(n/3),a=mean(d.slice(0,t)),b=mean(d.slice(-t));
+    if(Math.abs(b-a)>=0.3&&Math.abs(b-a)>=0.3*Math.max(a,b))out.push(`Pain tends to ${b>a?'rise':'fall'} over the session: average ${a.toFixed(1)} at the start, ${b.toFixed(1)} at the end.`);
+  }
+  let run=0,longest=0;d.forEach(v=>{run=v<0.5?run+1:0;longest=Math.max(longest,run)});
+  if(longest/2>=5&&longest<n)out.push(`Longest pain-free stretch: ${fmt(longest/2)}.`);
+  return out.length?out:['No clear repeating pattern found in this session.'];
+}
+let cur=null;
+function show(s){
+  cur=s;
+  ['home','hist'].forEach(i=>$(i).classList.add('hide'));$('result').classList.remove('hide');
+  const d=s.data,n=d.length,avg=d.reduce((a,b)=>a+b,0)/n,mx=Math.max(...d),pk=d.indexOf(mx)/2,hi=d.filter(v=>v>=7).length/n*100;
+  $('rTitle').textContent=s.activity;
+  $('rSub').textContent=new Date(Number(s.id)).toLocaleString()+' · '+fmt(n/2);
+  $('stats').innerHTML=`<div><b>${avg.toFixed(1)}</b><span>Average</span></div><div><b>${mx.toFixed(1)}</b><span>Peak at ${fmt(pk)}</span></div><div><b>${Math.round(hi)}%</b><span>Time at 7 or above</span></div><div><b>${Math.round(d.filter(v=>v<0.5).length/n*100)}%</b><span>Pain-free time</span></div>`;
+  $('pattern').innerHTML='';analyse(d).forEach(t=>{const e=document.createElement('p');e.style.margin='6px 0';e.textContent=t;$('pattern').append(e)});
+  requestAnimationFrame(()=>draw($('chart'),d));
+}
+window.addEventListener('resize',()=>{if(cur&&!$('result').classList.contains('hide'))draw($('chart'),cur.data)});
+$('again').onclick=()=>{$('result').classList.add('hide');$('home').classList.remove('hide');value=0;render()};
+$('copy').onclick=async()=>{
+  const csv='seconds,pain\n'+cur.data.map((v,i)=>(i/2)+','+v).join('\n');
+  try{await navigator.clipboard.writeText(csv);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy not allowed'}
+  setTimeout(()=>$('copy').textContent='Copy CSV',1800);
+};
+
+/* ---------- history ---------- */
+function showHist(){
+  ['home','result'].forEach(i=>$(i).classList.add('hide'));$('hist').classList.remove('hide');
+  const all=load(),el=$('histList');el.innerHTML='';
+  if(!all.length){el.textContent='No sessions yet.';return}
+  all.forEach(s=>{
+    const d=document.createElement('div');d.className='item';
+    const avg=(s.data.reduce((a,b)=>a+b,0)/s.data.length).toFixed(1);
+    const l=document.createElement('div');l.style.flex='1';
+    l.innerHTML=`<b></b><br><small>${new Date(Number(s.id)).toLocaleString()} · ${fmt(s.data.length/2)} · avg ${avg}${s.synced?'':' · not synced'}</small>`;
+    l.firstChild.textContent=s.activity;l.onclick=()=>show(s);
+    const x=document.createElement('button');x.className='sec sm';x.textContent='Delete';
+    x.onclick=()=>{if(x.dataset.s){
+      save(load().filter(q=>q.id!==s.id));
+      const t=load(TOMB);t.push(s.id);save(t,TOMB);
+      showHist();updActs();sync();
+    }else{x.dataset.s=1;x.textContent='Sure?'}};
+    d.append(l,x);el.append(d);
+  });
+}
+$('histBtn').onclick=showHist;
+$('back').onclick=()=>{$('hist').classList.add('hide');$('home').classList.remove('hide')};
+function updActs(){$('acts').innerHTML=[...new Set(load().map(s=>s.activity))].map(a=>`<option value="${a.replace(/"/g,'&quot;')}">`).join('')}
+
+/* ---------- sync with Google Sheet ---------- */
+let syncing=false;
+function dot(c,t){$('dot').className=c;$('syncTxt').textContent=t||''}
+async function post(body){
+  const r=await fetch(API,{method:'POST',body:JSON.stringify(body),redirect:'follow'});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'sync failed');return j;
+}
+async function sync(){
+  if(syncing)return;syncing=true;dot('y','syncing');
+  try{
+    let tomb=load(TOMB);
+    for(const id of [...tomb]){await post({action:'delete',id});tomb=tomb.filter(x=>x!==id);save(tomb,TOMB)}
+    let all=load();
+    for(const s of all.filter(s=>!s.synced)){
+      await post({action:'save',session:{id:s.id,activity:s.activity,data:s.data}});
+      all=load();const m=all.find(q=>q.id===s.id);if(m){m.synced=true;save(all)}
+    }
+    const r=await (await fetch(API+'?action=list',{redirect:'follow'})).json();
+    if(!r.ok)throw new Error('list failed');
+    all=load();const have=new Set(all.map(s=>s.id)),gone=new Set(load(TOMB));
+    const remote=new Set(r.sessions.map(s=>s.id));
+    r.sessions.forEach(s=>{if(!have.has(s.id)&&!gone.has(s.id))all.push({id:s.id,activity:s.activity,data:s.data.split(',').map(Number),synced:true})});
+    all=all.filter(s=>!s.synced||remote.has(s.id));
+    all.sort((a,b)=>Number(b.id)-Number(a.id));save(all);
+    dot('b','synced');updActs();
+    if(!$('hist').classList.contains('hide'))showHist();
+  }catch(e){dot('r',navigator.onLine?'sync error':'offline')}
+  syncing=false;
+}
+$('dot').onclick=sync;
+window.addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!rec)sync()});
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+applyHand();updActs();render();sync();
+</script>
+</body>
+</html>
